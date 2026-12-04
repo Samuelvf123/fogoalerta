@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from fogoalerta import alertas, clima, firms, geo, guardrails, relatos
+from fogoalerta import alertas, clima, firms, geo, guardrails, relatos, risco
 from fogoalerta.armazenamento import Estado
 from fogoalerta.conhecimento import BaseConhecimento
 
@@ -183,15 +183,20 @@ async def test_alerta_envia_uma_vez(tmp_path):
     async def tempo(*_):
         return {"vento_agora": {"de_graus": 135, "kmh": 15}}  # vem do sudeste, onde está o foco
 
-    assert await alertas.verificar(estado, enviar, buscar, tempo) == 1
+    async def ar_bom(*_):
+        return {"qualidade": "Boa"}
+
+    assert await alertas.verificar(estado, enviar, buscar, tempo, ar_bom) == 1
     assert "193" in enviados[0][1] and "satélite" in enviados[0][1]
     assert "⚠️ vento soprando na direção da comunidade" in enviados[0][1]
     assert "vento vindo do sudeste para o noroeste" in enviados[0][1]
-    assert "." not in enviados[0][1].split("\n")[1].split(" km")[0]  # distância com vírgula
-    assert await alertas.verificar(estado, enviar, buscar, tempo) == 0  # mesmo foco não repete
+    linha_foco = next(l for l in enviados[0][1].split("\n") if l.startswith("•"))
+    assert "." not in linha_foco.split(" km")[0]  # distância com vírgula
+    assert "Nível de risco:" in enviados[0][1].split("\n")[1] and risco.AVISO in enviados[0][1]
+    assert await alertas.verificar(estado, enviar, buscar, tempo, ar_bom) == 0  # mesmo foco não repete
     estado.ativar_alertas(42, False)
     estado.dados["alertados"] = {}
-    assert await alertas.verificar(estado, enviar, buscar, tempo) == 0  # alertas desligados
+    assert await alertas.verificar(estado, enviar, buscar, tempo, ar_bom) == 0  # alertas desligados
 
 
 # ---------------------------------------------------------------- modo demonstração
@@ -497,3 +502,96 @@ async def test_aviso_de_emergencia_chega_mesmo_se_o_botao_falhar():
     m = _MensagemFalsa(recusa_botao=True)
     await bot.enviar_aviso_fixo(m, guardrails.MENSAGEM_EMERGENCIA, "193")
     assert m.enviadas == [(guardrails.MENSAGEM_EMERGENCIA, None)]
+
+
+# ---------------------------------------------------------------- nível de risco
+def _foco(km, situacao="de_lado", fid="f1"):
+    return {"id": fid, "distancia_km": km, "vento": {"situacao": situacao}}
+
+
+def test_nivel_de_risco_regras():
+    assert risco.avaliar([], "baixo", "Boa")["nivel"] == "baixo"
+    assert risco.avaliar([_foco(3.2, "a_favor")], "baixo", "Boa")["nivel"] == "alto"
+    assert "3,2 km" in risco.avaliar([_foco(3.2, "a_favor")], "baixo", "Boa")["linha"]
+    assert risco.avaliar([_foco(8.0, "a_favor")], "baixo", "Boa")["nivel"] == "moderado"  # longe
+    assert risco.avaliar([_foco(3.0, "contra")], "baixo", "Boa")["nivel"] == "moderado"   # vento para longe
+    assert risco.avaliar([], "alto", "Boa")["nivel"] == "moderado"        # tempo ruim sem foco
+    assert risco.avaliar([_foco(9.0)], "alto", "Boa")["nivel"] == "alto"  # tempo ruim com foco
+    assert risco.avaliar([], "baixo", "Ruim")["nivel"] == "moderado"
+    assert risco.avaliar([], "baixo", "Péssima")["nivel"] == "alto"
+    r = risco.avaliar(None, None, None)
+    assert r["nivel"] == "baixo" and len(r["faltou"]) == 3 and r["motivos"] == []
+
+
+def test_risco_baixo_nunca_libera_fogo():
+    texto = risco.mensagem_consulta("Autazes", risco.avaliar([], "baixo", "Boa"))
+    assert "BAIXO" in texto and "não quer dizer que pode queimar" in texto and "193" in texto
+    assert "pode queimar" not in texto.replace("não quer dizer que pode queimar", "")
+
+
+async def test_nivel_resiste_a_falha_de_uma_fonte():
+    async def focos(*_):
+        return []
+
+    async def tempo(*_):
+        return {"nivel_risco_estimado": "moderado"}
+
+    async def ar_falha(*_):
+        raise RuntimeError("fora do ar")
+
+    r = await risco.calcular(*AUTAZES, 10, focos, tempo, ar_falha)
+    assert r["nivel"] == "moderado" and r["faltou"] == ["qualidade do ar"]
+
+
+async def test_avisa_quando_risco_sobe_para_alto_sem_repetir(tmp_path):
+    estado = Estado(tmp_path / "estado.json")
+    estado.definir_local(42, "Autazes (sede)", *AUTAZES)
+    enviados, ar_agora = [], {"qualidade": "Boa"}
+
+    async def sem_focos(*_):
+        return []
+
+    async def tempo(*_):
+        return {"nivel_risco_estimado": "baixo", "vento_agora": None}
+
+    async def ar_(*_):
+        return dict(ar_agora)
+
+    async def enviar(chat_id, texto):
+        enviados.append(texto)
+
+    rodar = lambda: alertas.verificar(estado, enviar, sem_focos, tempo, ar_, intervalo_nivel_s=0)  # noqa: E731
+    assert await rodar() == 0 and estado.nivel(42)["nivel"] == "baixo"   # baixo: não avisa
+    ar_agora["qualidade"] = "Péssima"
+    assert await rodar() == 1
+    assert "subiu para ALTO" in enviados[0] and "/risco" in enviados[0] and "193" in enviados[0]
+    assert await rodar() == 0                                              # continua alto: não repete
+    ar_agora["qualidade"] = "Boa"
+    assert await rodar() == 0 and estado.nivel(42)["nivel"] == "alto"     # oscilou: ainda conta como alto
+    estado.dados["niveis"]["42"]["em"] -= 13 * 3600                        # 13 h sem alto
+    assert await rodar() == 0 and estado.nivel(42)["nivel"] == "baixo"
+    ar_agora["qualidade"] = "Muito ruim"
+    assert await rodar() == 1 and "subiu para ALTO" in enviados[1]       # subiu de novo: avisa
+
+
+async def test_sem_foco_novo_nivel_espera_o_intervalo(tmp_path):
+    estado = Estado(tmp_path / "estado.json")
+    estado.definir_local(43, "Autazes (sede)", *AUTAZES)
+    chamadas = []
+
+    async def sem_focos(*_):
+        return []
+
+    async def tempo(*_):
+        chamadas.append("tempo")
+        return {"nivel_risco_estimado": "baixo"}
+
+    async def ar_(*_):
+        return {"qualidade": "Boa"}
+
+    async def enviar(*_):
+        pass
+
+    await alertas.verificar(estado, enviar, sem_focos, tempo, ar_)
+    await alertas.verificar(estado, enviar, sem_focos, tempo, ar_)  # logo depois: não consulta de novo
+    assert chamadas == ["tempo"]

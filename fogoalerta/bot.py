@@ -18,7 +18,7 @@ from telegram.error import BadRequest, NetworkError, TimedOut
 from telegram.ext import (Application, CallbackQueryHandler, CommandHandler,
                           ContextTypes, MessageHandler, filters)
 
-from . import VERSAO, alertas, audio, encaminhada, ligar, voz
+from . import VERSAO, alertas, audio, encaminhada, ligar, risco, voz
 from .agente import Agente
 from .armazenamento import Estado
 from .config import CONFIG
@@ -52,6 +52,7 @@ BOAS_VINDAS = (
 AJUDA = (
     "Comandos:\n"
     "/comunidade - escolher a comunidade\n"
+    "/risco - nível de risco de hoje (baixo, moderado ou alto)\n"
     "/focos - ver focos de calor perto\n"
     "/tempo - calor, vento e chuva\n"
     "/ar - fumaça e qualidade do ar\n"
@@ -260,6 +261,21 @@ async def cmd_checar(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
     )
 
 
+async def cmd_risco(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Nível de risco por regras fixas (sem IA): focos perto, vento, tempo e fumaça."""
+    u = estado.usuario(update.effective_chat.id)
+    if not u:
+        await update.message.reply_text("Primeiro escolha a comunidade com /comunidade.")
+        return
+    await acao_no_chat(context, update.effective_chat.id, ChatAction.TYPING)
+    r = await risco.calcular(u["lat"], u["lon"], u["raio_km"],
+                             agente.buscar_focos, agente.buscar_tempo, agente.buscar_ar)
+    texto = risco.mensagem_consulta(u["comunidade"], r)
+    if CONFIG.modo_demo:
+        texto = "🧪 [SIMULAÇÃO - DEMONSTRAÇÃO] focos simulados\n" + texto
+    await update.message.reply_text(texto)
+
+
 async def cmd_ar(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     await perguntar_ao_agente(update, context, "Como está o ar hoje aqui? A fumaça faz mal? Que cuidados tomar?")
 
@@ -446,6 +462,7 @@ def main() -> None:
     app.add_handler(CommandHandler(["ajuda", "help"], cmd_ajuda))
     app.add_handler(CommandHandler("privacidade", cmd_privacidade))
     app.add_handler(CommandHandler("comunidade", cmd_comunidade))
+    app.add_handler(CommandHandler("risco", cmd_risco))
     app.add_handler(CommandHandler("focos", cmd_focos))
     app.add_handler(CommandHandler("tempo", cmd_tempo))
     app.add_handler(CommandHandler("ar", cmd_ar))

@@ -58,6 +58,15 @@ class Estado:
     def usuarios_com_alerta(self) -> dict[str, dict]:
         return {cid: u for cid, u in self.dados["usuarios"].items() if u.get("alertas")}
 
+    # --- nível de risco avisado -----------------------------------------
+    def nivel(self, chat_id: int | str) -> dict | None:
+        """Último nível de risco registrado da comunidade: {"nivel": "alto", "em": timestamp}."""
+        return self.dados.setdefault("niveis", {}).get(str(chat_id))
+
+    def marcar_nivel(self, chat_id: int | str, nivel: str) -> None:
+        self.dados.setdefault("niveis", {})[str(chat_id)] = {"nivel": nivel, "em": time.time()}
+        self.salvar()
+
     # --- focos já avisados ----------------------------------------------
     def ja_alertado(self, chat_id: int | str, foco_id: str) -> bool:
         return foco_id in self.dados["alertados"].get(str(chat_id), {})
