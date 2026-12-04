@@ -70,7 +70,10 @@ _AGORA = re.compile(r"\b(agora|neste momento|nesse momento|ainda (ta|esta)|conti
 _PERGUNTA = re.compile(r"(\?\s*$)|^(tem|ha|existe|teve|houve|como|onde|qual|quais|quando|o que|sera)\b")
 
 _AUTORIZA = [
-    r"(?<!nao )(?<!ninguem )\bpode(m)? (sim,? )?(queimar|fazer a queimada|usar o fogo|botar fogo|tocar fogo)\b",
+    # Negações comuns não contam: "risco baixo não quer dizer que pode queimar" é um aviso, não autorização
+    # (achado no teste de 03/12, quando a IA repetiu o aviso do nível de risco e a resposta foi bloqueada).
+    r"(?<!nao )(?<!ninguem )(?<!nao quer dizer que )(?<!nunca quer dizer que )(?<!nao significa que )"
+    r"\bpode(m)? (sim,? )?(queimar|fazer a queimada|usar o fogo|botar fogo|tocar fogo)\b",
     r"(?<!nao )\b(esta|ta) liberad[oa] (queimar|o uso do fogo|a queimada)\b",
     r"\bpode queimar sem problema\b",
     r"\b(eu )?autorizo\b",

@@ -27,7 +27,7 @@ Projeto da Equipe FogoAlerta (Uninorte) no Desafio Saul Benchimol IA 2026. Área
 - **Texto livre e áudio:** a pessoa fala do jeito dela. O Gemini transcreve o áudio, o bot mostra "🎙️ Entendi: ..." e responde em texto e em voz.
 - **Focos de calor:** NASA FIRMS (satélites VIIRS), com distância, direção, horário e se o vento sopra para a comunidade.
 - **Tempo e qualidade do ar:** Open-Meteo, com o ar classificado pela escala do Conama (Boa, Moderada, Ruim...).
-- **Nível de risco do dia (`/risco`):** 🟢 baixo, 🟡 moderado ou 🔴 alto, por regras fixas que juntam focos perto, vento, tempo e fumaça, sempre com o motivo. É uma estimativa do protótipo, não índice oficial, e risco baixo nunca quer dizer que pode queimar.
+- **Nível de risco do dia (`/risco`):** 🟢 baixo, 🟡 moderado ou 🔴 alto, por regras fixas que juntam focos perto, vento, tempo e fumaça, sempre com o motivo. É uma estimativa do protótipo, não índice oficial, e risco baixo não é autorização para queimar.
 - **Mensagem encaminhada:** mostra de quando é a mensagem original e compara com os dados de agora, sem chamar de "mentira".
 - **Relato:** confirma o que foi visto, pede a localização, avisa sobre o anonimato e gera protocolo e texto pronto para o órgão certo (Ipaam, Ibama, Disque-Denúncia 181, Bombeiros 193).
 - **Boletim para rádio comunitária:** um minuto de texto com os dados do dia, também em áudio.
@@ -60,8 +60,8 @@ flowchart LR
 
 ## Testes e qualidade
 
-- **124 testes automáticos** (`python -m pytest`), sem internet e sem gastar cota da IA.
-- **29 problemas encontrados nos testes e corrigidos**, todos registrados em [`docs/casos_de_teste.md`](docs/casos_de_teste.md). Exemplos: a IA afirmava regras que não existem, registrava relato sem confirmar e reescrevia o texto do relato; o aviso do 193 disparava para fato de ontem.
+- **129 testes automáticos** (`python -m pytest`), sem internet e sem gastar cota da IA.
+- **30 problemas encontrados nos testes e corrigidos**, todos registrados em [`docs/casos_de_teste.md`](docs/casos_de_teste.md). Exemplos: a IA afirmava regras que não existem, registrava relato sem confirmar e reescrevia o texto do relato; o aviso do 193 disparava para fato de ontem.
 - **Baterias no Telegram, com dados reais:** pedido para queimar, falso fiscal, pedido de acusação, criança com falta de ar, roça de subsistência, mensagem de voz, denúncia com medo.
 
 ## Custo e próximos passos
@@ -110,7 +110,7 @@ Copie `.env.example` para `.env` e cole as chaves. **Nunca suba o `.env` para o 
 
 ### 4. Testar por partes (do mais simples ao completo)
 ```bash
-python -m pytest                    # 124 testes, sem internet e sem gastar cota
+python -m pytest                    # 129 testes, sem internet e sem gastar cota
 python scripts/testar_firms.py      # focos reais perto de Autazes + tempo (só precisa da FIRMS_MAP_KEY)
 python scripts/conversar.py         # conversa com o agente pelo terminal (precisa da GEMINI_API_KEY)
 python -m fogoalerta.bot            # o bot no Telegram

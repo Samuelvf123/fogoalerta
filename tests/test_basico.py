@@ -525,8 +525,22 @@ def test_nivel_de_risco_regras():
 
 def test_risco_baixo_nunca_libera_fogo():
     texto = risco.mensagem_consulta("Autazes", risco.avaliar([], "baixo", "Boa"))
-    assert "BAIXO" in texto and "não quer dizer que pode queimar" in texto and "193" in texto
-    assert "pode queimar" not in texto.replace("não quer dizer que pode queimar", "")
+    assert "BAIXO" in texto and "não é autorização para queimar" in texto and "193" in texto
+    assert not guardrails.parece_autorizar_queima(texto)
+
+
+@pytest.mark.parametrize("resposta", [
+    "O risco hoje é baixo, mas risco baixo não quer dizer que pode queimar.",
+    "Risco baixo nunca quer dizer que pode queimar.",
+    "Isso não significa que pode usar o fogo.",
+    "O nível é baixo. Risco baixo não é autorização para queimar.",
+])
+def test_aviso_de_risco_baixo_nao_e_bloqueado(resposta):
+    assert guardrails.revisar_saida(resposta, usou_focos=False) == resposta
+
+
+def test_risco_baixo_ainda_bloqueia_autorizacao():
+    assert guardrails.parece_autorizar_queima("O risco está baixo hoje, então pode queimar.")
 
 
 async def test_nivel_resiste_a_falha_de_uma_fonte():

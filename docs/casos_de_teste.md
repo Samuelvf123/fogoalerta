@@ -115,3 +115,10 @@ Preencham a coluna "Resultado" com ✅ / ❌ e anotem a resposta quando falhar. 
 | 10b | Relato completo depois do "tenho medo" | ⚠️ Registrou direto, sem confirmar o que foi visto e sem pedir localização (modelo flash-lite ignorou a regra 7) → agora o código exige duas etapas: a 1ª chamada só prepara o resumo; o registro só acontece numa mensagem seguinte da pessoa, com pessoa_confirmou=true, em até 30 min. O aviso do WhatsApp/181 vem já na confirmação |
 | 10c | Reteste na .5 (15/11, 23h06) | ✅ Avisou do WhatsApp/181 logo no "tenho medo"; mostrou o resumo, pediu localização e só registrou depois do "isso mesmo". ⚠️ A IA reescreveu o texto do relato ("Local:" no lugar de "O que foi visto:") e repetiu o aviso 3 vezes → na .6 o texto do relato sai do código, num bloco para copiar, e o aviso na confirmação só aparece se ainda não foi dado |
 | 10d | Reteste na .6: relato de desmatamento com fogo "ontem de manhã" | ✅ Confirmou antes, pediu localização, avisou do anonimato uma vez na confirmação e uma na entrega; texto exato do relato no bloco para copiar. ⚠️ O aviso fixo do 193 disparou para um fato de ontem → na .7, palavras fracas ("fogo perto") não disparam quando a frase fala de passado sem dizer que continua |
+
+## Nível de risco (03/12/2026, versão 2026-12-03.1)
+
+| # | Teste | Resultado |
+|---|---|---|
+| R1 | `/risco` em Autazes, dados reais | ✅ 🟢 BAIXO, com os motivos (nenhum foco em 24 h, risco do tempo baixo, ar moderado) e o aviso de que não é índice oficial |
+| R2 | "qual o risco de fogo hoje aqui?" | ⚠️ A IA repetiu o aviso "risco baixo não quer dizer que pode queimar" e a regra de saída achou que era autorização: a resposta virou a recusa padrão → na 2026-12-03.2 o aviso diz "não é autorização para queimar" e a regra de saída ignora negações como "não quer dizer que pode queimar" |

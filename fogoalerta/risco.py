@@ -2,7 +2,7 @@
 
 Junta o que o bot já mede: focos de calor perto (distância e vento), o tempo (calor, vento e
 dias sem chuva) e a fumaça no ar (escala do Conama). As regras são fixas, no código, sem IA.
-NÃO é índice oficial, e "baixo" nunca quer dizer que pode queimar.
+NÃO é índice oficial, e "baixo" não é autorização para queimar.
 
 A Defesa Civil avisa quando o risco já é grande. A ideia aqui é mostrar o risco antes,
 e avisar a comunidade quando ele sobe.
@@ -21,7 +21,7 @@ EMOJI = {"baixo": "🟢", "moderado": "🟡", "alto": "🔴"}
 KM_MUITO_PERTO = 5
 AR_ALTO = {"Muito ruim", "Péssima"}
 AR_MODERADO = {"Ruim"}
-AVISO = "Nível estimado pelo FogoAlerta, não é índice oficial. Risco baixo não quer dizer que pode queimar."
+AVISO = "Nível estimado pelo FogoAlerta, não é índice oficial. Risco baixo não é autorização para queimar."
 
 CONSELHO = {
     "alto": ("Fique de olho na fumaça e no vento. Deixe crianças, idosos e quem tem problema de respiração "
