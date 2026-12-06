@@ -70,6 +70,7 @@ flowchart LR
 - **No WhatsApp:** cerca de US$ 0,0068 por alerta no Brasil (5.000 alertas por mês ≈ US$ 34), e responder a quem escreveu nas últimas 24 horas é grátis ([Meta](https://developers.facebook.com/docs/whatsapp/pricing)).
 - **Sem internet:** um ponto focal por comunidade recebe e repassa; o boletim vai para a rádio comunitária.
 - **Próximo passo:** piloto em Autazes com uma comunidade e uma brigada local, medindo alertas enviados, tempo até o aviso e relatos registrados; depois, WhatsApp e rádios.
+- **Sem internet na comunidade (plano):** a comunidade não precisa de internet para o bot saber do fogo, porque os dados vêm do satélite e do tempo pelo servidor. Só a entrega muda: o boletim, montado por texto fixo e sem IA, vai por **SMS** ou por **ligação automática** que toca o áudio até a rádio comunitária, que só precisa de sinal de celular. Onde nem isso existe, o ponto focal repassa o aviso, também pela radiofonia que as comunidades já usam.
 
 ## Privacidade
 
