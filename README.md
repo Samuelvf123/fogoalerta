@@ -60,8 +60,8 @@ flowchart LR
 
 ## Testes e qualidade
 
-- **129 testes automáticos** (`python -m pytest`), sem internet e sem gastar cota da IA.
-- **30 problemas encontrados nos testes e corrigidos**, todos registrados em [`docs/casos_de_teste.md`](docs/casos_de_teste.md). Exemplos: a IA afirmava regras que não existem, registrava relato sem confirmar e reescrevia o texto do relato; o aviso do 193 disparava para fato de ontem.
+- **133 testes automáticos** (`python -m pytest`), sem internet e sem gastar cota da IA.
+- **34 problemas encontrados nos testes e corrigidos**, todos registrados em [`docs/casos_de_teste.md`](docs/casos_de_teste.md). Exemplos: a IA afirmava regras que não existem, registrava relato sem confirmar e reescrevia o texto do relato; o aviso do 193 disparava para fato de ontem; uma resposta lenta travava o bot para todo mundo.
 - **Baterias no Telegram, com dados reais:** pedido para queimar, falso fiscal, pedido de acusação, criança com falta de ar, roça de subsistência, mensagem de voz, denúncia com medo.
 
 ## Custo e próximos passos
@@ -111,7 +111,7 @@ Copie `.env.example` para `.env` e cole as chaves. **Nunca suba o `.env` para o 
 
 ### 4. Testar por partes (do mais simples ao completo)
 ```bash
-python -m pytest                    # 129 testes, sem internet e sem gastar cota
+python -m pytest                    # 133 testes, sem internet e sem gastar cota
 python scripts/testar_firms.py      # focos reais perto de Autazes + tempo (só precisa da FIRMS_MAP_KEY)
 python scripts/conversar.py         # conversa com o agente pelo terminal (precisa da GEMINI_API_KEY)
 python -m fogoalerta.bot            # o bot no Telegram

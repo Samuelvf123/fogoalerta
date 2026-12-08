@@ -21,6 +21,8 @@ from .config import CONFIG
 log = logging.getLogger(__name__)
 MAX_TOKENS = 2048  # inclui o "raciocínio" interno dos modelos que pensam antes de responder
 TENTATIVAS_POR_MODELO = 2
+# Sem limite, uma chamada presa travava o bot inteiro (achado no teste de 08/12). Em milissegundos.
+TEMPO_LIMITE_GEMINI_MS = 45_000
 ESPERA_SEGUNDOS = 2
 SEM_FALA = "SEM_FALA"
 INSTRUCAO_TRANSCRICAO = (
@@ -64,7 +66,8 @@ class GeminiProvedor:
         self.types = types
         self.modelo = modelo or CONFIG.gemini_modelo
         self.reservas = CONFIG.gemini_reservas if reservas is None else reservas
-        self.cliente = cliente or genai.Client(api_key=CONFIG.gemini_api_key)
+        self.cliente = cliente or genai.Client(api_key=CONFIG.gemini_api_key,
+                                               http_options=types.HttpOptions(timeout=TEMPO_LIMITE_GEMINI_MS))
         self._dormir = asyncio.sleep
 
     def nova_conversa(self, historico: list[dict], texto: str, imagem: tuple[bytes, str] | None) -> list:
@@ -121,7 +124,9 @@ class GeminiProvedor:
         # Guarda a resposta original (inclui as "assinaturas de pensamento" que o Gemini exige de volta).
         conversa.append(conteudo)
         partes = conteudo.parts or []
-        texto = "\n".join(p.text for p in partes if p.text and not p.thought).strip()
+        # O Gemini às vezes corta o texto em várias partes no meio da palavra: juntar sem "\n"
+        # (com "\n" saía "tr\nago", achado no teste de 08/12).
+        texto = "".join(p.text for p in partes if p.text and not p.thought).strip()
         chamadas = [
             Chamada(id=p.function_call.id or f"fc{i}", nome=p.function_call.name, args=dict(p.function_call.args or {}))
             for i, p in enumerate(partes) if p.function_call

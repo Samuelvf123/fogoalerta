@@ -609,3 +609,13 @@ async def test_sem_foco_novo_nivel_espera_o_intervalo(tmp_path):
     await alertas.verificar(estado, enviar, sem_focos, tempo, ar_)
     await alertas.verificar(estado, enviar, sem_focos, tempo, ar_)  # logo depois: não consulta de novo
     assert chamadas == ["tempo"]
+
+
+def test_comunidades_tem_as_tres_cidades_do_pitch():
+    import json
+    from pathlib import Path
+    dados = json.loads((Path(__file__).parent.parent / "data" / "comunidades.json").read_text(encoding="utf-8"))
+    nomes = [c["nome"] for c in dados["comunidades"]]
+    assert nomes == ["Autazes (sede)", "Itacoatiara (sede)", "Maués (sede)"]
+    for c in dados["comunidades"]:  # todas no Amazonas, perto da área do piloto
+        assert -4.5 < c["lat"] < -2.5 and -60 < c["lon"] < -57

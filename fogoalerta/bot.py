@@ -166,10 +166,14 @@ async def perguntar_ao_agente(update: Update, context: ContextTypes.DEFAULT_TYPE
         await enviar_aviso_fixo(update.effective_message, MENSAGEM_EMERGENCIA, "193")
     await acao_no_chat(context, chat_id, ChatAction.TYPING)
     try:
-        resposta = await agente.responder(chat_id, texto, imagem=imagem, emergencia_avisada=emergencia,
-                                          saude_avisada=saude)
+        resposta = await asyncio.wait_for(
+            agente.responder(chat_id, texto, imagem=imagem, emergencia_avisada=emergencia, saude_avisada=saude),
+            timeout=TEMPO_MAX_RESPOSTA)
     except ErroLLM as e:
         resposta = mensagem_erro_ia(e)
+    except asyncio.TimeoutError:
+        log.error("Resposta passou de %d s e foi cancelada.", TEMPO_MAX_RESPOSTA)
+        resposta = MENSAGEM_DEMOROU
     await enviar_texto(update, resposta)
     relato = agente.pegar_relato_pronto(chat_id)
     if relato:
@@ -178,6 +182,12 @@ async def perguntar_ao_agente(update: Update, context: ContextTypes.DEFAULT_TYPE
                            + relato + "\n```")
     if em_audio or quer_audio(chat_id):
         await enviar_audio(update, context, resposta)
+
+
+# Nenhuma resposta pode prender a pessoa esperando para sempre.
+TEMPO_MAX_RESPOSTA = 120
+MENSAGEM_DEMOROU = ("Demorei demais para responder e parei. Tente de novo em instantes, com uma pergunta curta. "
+                    "Em emergência, ligue 193.")
 
 
 def mensagem_erro_ia(e: ErroLLM) -> str:
@@ -300,9 +310,13 @@ async def cmd_boletim(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
         return
     await acao_no_chat(context, update.effective_chat.id, ChatAction.TYPING)
     try:
-        boletim = await agente.boletim_radio(update.effective_chat.id)
+        boletim = await asyncio.wait_for(agente.boletim_radio(update.effective_chat.id), timeout=TEMPO_MAX_RESPOSTA)
     except ErroLLM as e:
         await enviar_texto(update, mensagem_erro_ia(e))
+        return
+    except asyncio.TimeoutError:
+        log.error("Boletim passou de %d s e foi cancelado.", TEMPO_MAX_RESPOSTA)
+        await enviar_texto(update, MENSAGEM_DEMOROU)
         return
     await enviar_texto(update, "📻 Boletim para a rádio:\n\n" + boletim)
     # Versão em áudio: a rádio comunitária pode tocar direto.
@@ -457,6 +471,9 @@ def main() -> None:
     agente = Agente(estado=estado)
     app = (Application.builder().token(CONFIG.telegram_token)
            .connect_timeout(15).read_timeout(20).write_timeout(20).pool_timeout(10)
+           # Várias pessoas ao mesmo tempo: sem isto, uma resposta lenta segurava todas as outras
+           # (no teste de 08/12, o /boletim travou e até o /risco parou de responder).
+           .concurrent_updates(16)
            .build())
     app.add_handler(CommandHandler("start", cmd_start))
     app.add_handler(CommandHandler(["ajuda", "help"], cmd_ajuda))

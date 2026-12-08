@@ -10,6 +10,7 @@ Fluxo de cada mensagem:
 from __future__ import annotations
 
 import logging
+import re
 from datetime import datetime
 from typing import Any, Awaitable, Callable
 from zoneinfo import ZoneInfo
@@ -23,13 +24,20 @@ from .llm import Chamada, criar_provedor
 
 log = logging.getLogger(__name__)
 FUSO = ZoneInfo("America/Manaus")
+
+# "Protocolo: FA-261208-21BB" e variações ("protocolo nº ...", "**...**").
+CODIGO_PROTOCOLO = re.compile(r"protocolo\b[^\n]{0,30}?\b([A-Z0-9]{2,}(?:-[A-Z0-9]+)+)", re.IGNORECASE)
+RESPOSTA_RELATO_NAO_REGISTRADO = (
+    "Ainda não registrei o relato. Para registrar, me confirme em uma frase o que você viu e onde. "
+    "O relato descreve só o que foi visto: não coloco nome de suspeitos nem acuso ninguém."
+)
 MAX_PASSOS = 6
 MAX_HISTORICO = 10  # mensagens (usuário + assistente) guardadas por conversa
 MINUTOS_CONFIRMAR_RELATO = 30  # depois disso, a proposta de relato vence e é preciso confirmar de novo
 HORAS_LEMBRAR_ALERTA = 24
 AVISO_SIMULACAO = "🧪 SIMULAÇÃO: os focos citados são fictícios, usados só para demonstração."
 
-PROMPT_SISTEMA = """Você é o FogoAlerta, um assistente para comunidades, agricultores e brigadistas do interior do Amazonas. Este é um protótipo; a área piloto é Autazes.
+PROMPT_SISTEMA = """Você é o FogoAlerta, um assistente para comunidades, agricultores e brigadistas do interior do Amazonas. Este é um protótipo; a área piloto é Autazes, e a pessoa também pode escolher Itacoatiara ou Maués em /comunidade. Os dados (focos, tempo, ar, risco) são sempre do local cadastrado da pessoa: se ela perguntar de outra cidade, diga que basta escolher a cidade em /comunidade ou enviar a localização de lá, e não invente dados.
 
 COMO FALAR
 - Português simples, frases curtas, sem termos técnicos. Muita gente vai ouvir a resposta em áudio ou ler com internet fraca.
@@ -158,6 +166,8 @@ class Agente:
         self.relato_proposto: dict[int, tuple[dict, int, datetime]] = {}  # (dados, turno, quando)
         # O texto do relato vai para a pessoa exatamente como o código montou (a IA reescrevia, achado de 15/11).
         self.relato_pronto: dict[int, str] = {}
+        # Protocolos que o código registrou nesta conversa: a IA não pode citar outro (achado no teste de 08/12).
+        self.protocolos: dict[int, set[str]] = {}
 
     @property
     def ouve_audio(self) -> bool:
@@ -259,12 +269,25 @@ class Agente:
                 origem_local=origem,
                 fotos=fotos,
             )
+            if resultado.get("protocolo"):
+                self.protocolos.setdefault(chat_id, set()).add(resultado["protocolo"])
             if resultado.get("texto_para_encaminhar"):
                 self.relato_pronto[chat_id] = resultado["texto_para_encaminhar"]
                 resultado = {**resultado, "texto_para_encaminhar":
                              "(o sistema envia o texto pronto logo depois da sua resposta: não copie nem reescreva)"}
             return resultado
         return {"erro": f"Ferramenta desconhecida: {nome}"}
+
+    def _conferir_protocolo(self, chat_id: int, resposta: str) -> str:
+        """A IA (Flash-Lite) chegou a inventar "Protocolo: REL-2026-0812-1402" sem registrar nada.
+        Todo protocolo citado tem de ser um que o código registrou nesta conversa."""
+        registrados = self.protocolos.get(chat_id, set())
+        for m in CODIGO_PROTOCOLO.finditer(resposta):
+            codigo = m.group(1)
+            if any(c.isdigit() for c in codigo) and codigo.upper() not in registrados:
+                log.warning("A IA citou o protocolo %s, que o sistema não registrou; resposta trocada.", codigo)
+                return RESPOSTA_RELATO_NAO_REGISTRADO
+        return resposta
 
     def pegar_relato_pronto(self, chat_id: int) -> str | None:
         """Texto do relato recém-registrado, exatamente como o código montou (uma vez só)."""
@@ -330,6 +353,7 @@ class Agente:
             resposta_final = "Desculpe, demorei demais para organizar a resposta. Pode perguntar de novo, de forma mais curta?"
 
         resposta_final = revisar_saida(resposta_final, usou_focos)
+        resposta_final = self._conferir_protocolo(chat_id, resposta_final)
         # Regra fixa: em modo demonstração, nenhuma resposta com focos pode parecer dado real.
         if usou_focos and CONFIG.modo_demo and "simulad" not in resposta_final.lower() \
                 and "fictíci" not in resposta_final.lower():
@@ -368,3 +392,4 @@ class Agente:
         self.local_relato.pop(chat_id, None)
         self.relato_proposto.pop(chat_id, None)
         self.relato_pronto.pop(chat_id, None)
+        self.protocolos.pop(chat_id, None)

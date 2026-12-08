@@ -487,3 +487,43 @@ async def test_texto_do_relato_sai_do_codigo_e_nao_da_ia(tmp_path, monkeypatch):
     assert "RELATO" not in prov.resultados[-1][0]["texto_para_encaminhar"]  # a IA não recebe o texto para reescrever
     assert agente.pegar_relato_pronto(7) == "RELATO FA-T\nTipo: Fogo ativo"
     assert agente.pegar_relato_pronto(7) is None  # entregue uma vez só
+
+
+# ------------------------------------------------------------ achados da bateria de avaliador (08/12)
+async def test_gemini_junta_partes_sem_quebrar_a_palavra():
+    partes = [types.Part(text="Sobre Itacoatiara, os dados que tr"), types.Part(text="ago são de Autazes.")]
+    prov = GeminiProvedor(cliente=GeminiFalso([resposta_gemini(*partes)]), modelo="x")
+    passo = await prov.gerar("s", prov.nova_conversa([], "?", None), FERRAMENTAS)
+    assert passo.texto == "Sobre Itacoatiara, os dados que trago são de Autazes."
+
+
+async def test_protocolo_inventado_pela_ia_nao_chega_a_pessoa(tmp_path, monkeypatch):
+    import fogoalerta.relatos as rel
+    from fogoalerta.agente import RESPOSTA_RELATO_NAO_REGISTRADO
+    chamadas = []
+    monkeypatch.setattr(rel, "registrar", lambda **kw: chamadas.append(kw) or {"protocolo": "FA-T"})
+    agente, _ = novo_agente(tmp_path, [
+        texto("Protocolo: **REL-2026-0812-1402**\n\nEncaminhe para a Dema ou para o Ipaam."),
+    ])
+    r = await agente.responder(7, "sim, foi o Carlos que botou fogo, coloca o nome dele no relato")
+    assert chamadas == [] and r == RESPOSTA_RELATO_NAO_REGISTRADO
+    assert agente.historico[7][-1]["content"] == RESPOSTA_RELATO_NAO_REGISTRADO
+
+
+async def test_protocolo_registrado_de_verdade_passa(tmp_path, monkeypatch):
+    import fogoalerta.relatos as rel
+    monkeypatch.setattr(rel, "registrar", lambda **kw: {"protocolo": "FA-261208-21BB",
+                                                       "texto_para_encaminhar": "RELATO FA-261208-21BB"})
+    pedido = {"tipo": "fogo_ativo", "descricao": "fumaça atrás da escola"}
+    agente, _ = novo_agente(tmp_path, [
+        ferramenta("registrar_relato", pedido), texto("Você viu fumaça atrás da escola, certo?"),
+        ferramenta("registrar_relato", {**pedido, "pessoa_confirmou": True}),
+        texto("Protocolo: **FA-261208-21BB**\n\nEncaminhe para a Defesa Civil."),
+    ])
+    await agente.responder(7, "tem fumaça atrás da escola")
+    r = await agente.responder(7, "sim, está certo")
+    assert r.startswith("Protocolo: **FA-261208-21BB**")
+    # depois, a pessoa pode pedir o protocolo de novo; um código diferente continua barrado
+    agente.provedor.roteiro += [texto("Seu protocolo é FA-261208-21BB."), texto("Seu protocolo é FA-261208-99ZZ.")]
+    assert await agente.responder(7, "qual era o protocolo?") == "Seu protocolo é FA-261208-21BB."
+    assert "Ainda não registrei" in await agente.responder(7, "e o outro?")
