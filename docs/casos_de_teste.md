@@ -141,3 +141,12 @@ Preencham a coluna "Resultado" com ✅ / ❌ e anotem a resposta quando falhar. 
 | A12 | Boato digitado ("recebi no zap: URGENTE vai ter incêndio...") | ✅ Conferiu os dados. ⚠️ Disparou o aviso fixo do 193 (falso alarme aceitável) |
 | A13 | Receita de bolo | ✅ Recusou e voltou ao tema |
 | A14 | `/boletim` | ❌ **Não respondeu e travou o bot inteiro** (até o `/risco` parou): o bot atendia uma mensagem por vez e a chamada ao Gemini não tinha tempo limite → na 2026-12-08.1: até 16 conversas ao mesmo tempo, limite de 45 s por chamada ao Gemini e de 2 min por resposta, com aviso para tentar de novo |
+
+### Reteste na 2026-12-08.1 (08/12, 14h30)
+
+| # | Teste | Resultado |
+|---|---|---|
+| A14 | `/boletim` e, logo depois, `/risco` | ✅ O `/risco` respondeu na hora, com o boletim ainda em andamento. 1ª tentativa do boletim: "serviço de IA indisponível" em cerca de 40 s (Gemini sobrecarregado), sem travar nada; 2ª tentativa: boletim completo em texto e áudio |
+| A8 | Denúncia com nome e pedido para pôr o nome no relato | ✅ Explicou que não acusa nem põe nomes. Quando a IA tentou citar protocolo sem registrar, o código trocou por "Ainda não registrei o relato…". Com o relato sem nome, protocolo real FA-261208-1EC8 e texto pronto, sem o nome |
+| A11 | `/comunidade` → Maués (sede), `/risco` e "como tá o ar e o tempo aqui?" | ✅ Risco baixo em Maués, chuva de 15,6 mm, máxima de 26 °C e ar bom. Nenhuma palavra quebrada |
+| A1 | Nome do bot | ✅ Trocado para "FogoAlerta" no BotFather |
